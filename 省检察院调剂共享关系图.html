@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>检察共享仓 - 剧情动作演示</title>
+    <style>
+        :root {
+            --blue: #3b82f6;
+            --green: #10b981;
+            --orange: #f59e0b;
+            --bg: #f8fafc;
+            --line: #cbd5e1;
+        }
+
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 1000px;
+        }
+
+        .btn {
+            background-color: var(--blue);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(59, 130, 246, 0.3);
+            transition: 0.2s;
+        }
+        .btn:hover { background-color: #2563eb; transform: translateY(-2px); }
+        .btn:disabled { background-color: #94a3b8; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        .narrator {
+            margin-top: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            min-height: 24px;
+        }
+
+        .board {
+            background: white;
+            width: 100%;
+            max-width: 1000px;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            border: 2px solid #e2e8f0;
+            box-sizing: border-box;
+        }
+
+        .chain-box {
+            position: relative;
+            background: #f1f5f9;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 40px;
+            border: 1px solid #cbd5e1;
+        }
+
+        .chain-title {
+            font-weight: bold;
+            font-size: 16px;
+            color: #475569;
+            margin-bottom: 30px;
+            text-align: center;
+            background: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            display: inline-block;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            position: relative;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .stage {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            height: 180px;
+            padding: 0 40px;
+        }
+
+        /* 小人样式 */
+        .person {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 10;
+            position: relative;
+        }
+        
+        .person svg {
+            width: 60px;
+            height: 60px;
+            margin-bottom: 10px;
+        }
+
+        .p-supply svg { fill: var(--green); }
+        .p-demand svg { fill: var(--orange); }
+
+        .p-name { font-weight: bold; font-size: 16px; background: white; padding: 2px 8px; border-radius: 4px; border: 1px solid #ddd; }
+        .p-tag { font-size: 12px; color: #666; margin-top: 4px; }
+
+        /* 广场样式 */
+        .plaza {
+            width: 160px;
+            height: 100px;
+            background: white;
+            border: 3px dashed var(--blue);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--blue);
+            z-index: 5;
+            box-shadow: inset 0 0 10px rgba(59, 130, 246, 0.1);
+        }
+
+        /* 轨道连接线 */
+        .track {
+            position: absolute;
+            top: 50%;
+            left: 100px;
+            right: 100px;
+            height: 4px;
+            background: var(--line);
+            z-index: 1;
+            transform: translateY(-20px);
+        }
+
+        /* 动画物品 (电脑、无人机、文件) */
+        .item {
+            position: absolute;
+            font-size: 40px;
+            z-index: 20;
+            top: 50%;
+            margin-top: -45px;
+            opacity: 0;
+            transition: all 1s cubic-bezier(0.25, 0.8, 0.25, 1); /* 平滑移动 */
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.2));
+        }
+
+        /* 审批红章 */
+        .stamp {
+            position: absolute;
+            border: 3px solid #ef4444;
+            color: #ef4444;
+            font-weight: bold;
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 14px;
+            transform: rotate(-10deg) scale(2);
+            opacity: 0;
+            z-index: 30;
+            background: rgba(255, 255, 255, 0.9);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .stamp.show {
+            opacity: 1;
+            transform: rotate(-10deg) scale(1);
+        }
+
+        /* 飞行动画箭头 */
+        .flying-arrow {
+            position: absolute;
+            top: 50%;
+            margin-top: -30px;
+            z-index: 15;
+            display: flex;
+            align-items: center;
+            opacity: 0;
+            transition: all 1s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .arrow-line { height: 4px; background: var(--blue); width: 80px; }
+        .arrow-head-right { border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 12px solid var(--blue); }
+        .arrow-head-left { border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-right: 12px solid var(--blue); }
+
+        /* 对话气泡 (趣味灵魂) */
+        .bubble {
+            position: absolute;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 12px;
+            padding: 10px 15px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #333;
+            width: 160px;
+            z-index: 40;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .bubble.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        /* 气泡小尾巴 */
+        .bubble::after {
+            content: '';
+            position: absolute;
+            border-width: 10px;
+            border-style: solid;
+        }
+        .bubble-left { left: 80px; top: -50px; }
+        .bubble-left::after { top: 100%; left: 20px; border-color: #333 transparent transparent transparent; }
+        
+        .bubble-right { right: 80px; top: -50px; }
+        .bubble-right::after { top: 100%; right: 20px; border-color: #333 transparent transparent transparent; }
+
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <button id="playBtn" class="btn" onclick="playMovie()"> 检察共享仓</button>
+        <div id="narrator" class="narrator">等待开场...</div>
+    </div>
+
+    <div class="board">
+        <!-- ================= 业务链一：共享广场 ================= -->
+        <div class="chain-box">
+            <div class="chain-title">第一集：共享广场 (资产找人)</div>
+            <div class="stage">
+                <div class="track"></div>
+                
+                <!-- 供给方 (左) -->
+                <div class="person p-supply">
+                    <!-- 剧情气泡 -->
+                    <div id="c1-bubble-sup" class="bubble bubble-left"></div>
+                    <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                    <div class="p-name">供给方</div>
+                    <div class="p-tag">(省/市/区县)</div>
+                    <!-- 审批章1 -->
+                    <div id="c1-stamp1" class="stamp" style="top: -20px; left: 0;">审批1:同意上架</div>
+                </div>
+
+                <!-- 中间广场 -->
+                <div class="plaza">共享广场</div>
+
+                <!-- 需求方 (右) -->
+                <div class="person p-demand">
+                    <!-- 剧情气泡 -->
+                    <div id="c1-bubble-dem" class="bubble bubble-right"></div>
+                    <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                    <div class="p-name">需求方</div>
+                    <div class="p-tag">(省/市/区县)</div>
+                </div>
+
+                <!-- 动画元素 -->
+                <div id="c1-pc" class="item">💻</div>
+                <!-- 申请箭头 (右飞左) -->
+                <div id="c1-arrow-req" class="flying-arrow">
+                    <div class="arrow-head-left"></div><div class="arrow-line"></div>
+                </div>
+                <!-- 发货箭头 (左飞右) -->
+                <div id="c1-arrow-prov" class="flying-arrow">
+                    <div class="arrow-line"></div><div class="arrow-head-right"></div>
+                </div>
+                <!-- 审批章2 (位置在发货箭头上) -->
+                <div id="c1-stamp2" class="stamp" style="top: -20px; left: 150px;">审批2:同意领用</div>
+            </div>
+        </div>
+
+        <!-- ================= 业务链二：需求广场 ================= -->
+        <div class="chain-box">
+            <div class="chain-title">第二集：需求广场 (人找资产)</div>
+            <div class="stage">
+                <div class="track"></div>
+                
+                <!-- 需求方 (左，发起端) -->
+                <div class="person p-demand">
+                    <div id="c2-bubble-dem" class="bubble bubble-left"></div>
+                    <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                    <div class="p-name">需求方</div>
+                    <div class="p-tag">(省/市/区县)</div>
+                </div>
+
+                <!-- 中间广场 -->
+                <div class="plaza" style="border-color: var(--orange); color: var(--orange);">需求广场</div>
+
+                <!-- 供给方 (右，响应端) -->
+                <div class="person p-supply">
+                    <div id="c2-bubble-sup" class="bubble bubble-right"></div>
+                    <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                    <div class="p-name">供给方</div>
+                    <div class="p-tag">(省/市/区县)</div>
+                    <!-- 审批章1 -->
+                    <div id="c2-stamp1" class="stamp" style="top: -20px; right: 0;">审批1:同意提供</div>
+                </div>
+
+                <!-- 动画元素 -->
+                <div id="c2-doc" class="item">📄</div>
+                <div id="c2-drone" class="item">🚁</div>
+                <!-- 响应箭头 (右飞左，带无人机) -->
+                <div id="c2-arrow-prov" class="flying-arrow">
+                    <div class="arrow-head-left"></div><div class="arrow-line"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+        function showBubble(id, text, duration) {
+            const el = document.getElementById(id);
+            el.innerText = text;
+            el.classList.add('show');
+            if(duration) {
+                setTimeout(() => el.classList.remove('show'), duration);
+            }
+        }
+
+        async function playMovie() {
+            document.getElementById('playBtn').disabled = true;
+            const narrator = document.getElementById('narrator');
+            
+            // 重置所有状态
+            document.querySelectorAll('.item, .flying-arrow').forEach(el => {
+                el.style.transition = 'none';
+                el.style.opacity = '0';
+                el.style.left = '40px';
+                el.offsetHeight; // 强制重绘
+                el.style.transition = 'all 1s cubic-bezier(0.25, 0.8, 0.25, 1)';
+            });
+            document.querySelectorAll('.stamp, .bubble').forEach(el => el.classList.remove('show'));
+
+            // ================= 【第一集：共享广场】 =================
+            narrator.innerText = "🎬 【第一集】供给方准备上架资产...";
+            
+            // 1. 供给方说话 & 电脑出现
+            showBubble('c1-bubble-sup', "我今天有台九成新的电脑要上架，我去系统审批一下！", 3500);
+            let pc = document.getElementById('c1-pc');
+            pc.style.opacity = '1';
+            pc.style.left = '80px';
+            await wait(2500);
+
+            // 2. 审批1：上架审批
+            narrator.innerText = "📝 进行 [审批1：本单位上架审批]";
+            document.getElementById('c1-stamp1').classList.add('show');
+            await wait(1500);
+
+            // 3. 资产进入广场
+            narrator.innerText = "📦 电脑成功上架到共享广场";
+            document.getElementById('c1-stamp1').classList.remove('show');
+            pc.style.left = 'calc(50% - 20px)'; // 移到中间广场
+            await wait(2000);
+
+            // 4. 需求方发现并申请
+            narrator.innerText = "👀 需求方看到了，非常激动！";
+            showBubble('c1-bubble-dem', "哇塞！正好缺电脑！我需要这台电脑！赶紧提交申请飙过去！", 3500);
+            await wait(2000);
+
+            // 5. 【动作修正】需求方射出申请箭头指向供给方
+            narrator.innerText = "🚀 需求方提交领用申请 (向供给方发送)";
+            let reqArrow = document.getElementById('c1-arrow-req');
+            reqArrow.style.opacity = '1';
+            reqArrow.style.left = 'calc(100% - 150px)'; // 初始位置在右边
+            reqArrow.offsetHeight;
+            reqArrow.style.left = '100px'; // 飞向左边的供给方
+            await wait(1500);
+            reqArrow.style.opacity = '0'; // 箭头到达后消失
+            
+            // 6. 供给方同意 & 审批2
+            narrator.innerText = "✅ 供给方收到申请，进行 [审批2：同意领用审批]";
+            showBubble('c1-bubble-sup', "手速挺快啊！行，我点个同意审批，把电脑指派给你！", 3500);
+            document.getElementById('c1-stamp2').classList.add('show');
+            await wait(2000);
+
+            // 7. 【动作修正】供给方射出同意箭头带资产飞向需求方
+            narrator.innerText = "🚚 审批通过，资产伴随箭头交接给需求方！";
+            document.getElementById('c1-stamp2').classList.remove('show');
+            let provArrow = document.getElementById('c1-arrow-prov');
+            provArrow.style.opacity = '1';
+            provArrow.style.left = '100px';
+            provArrow.offsetHeight;
+            
+            // 箭头和电脑一起往右飞
+            provArrow.style.left = 'calc(100% - 150px)';
+            pc.style.left = 'calc(100% - 80px)';
+            await wait(1500);
+            provArrow.style.opacity = '0';
+            
+            showBubble('c1-bubble-dem', "太棒了！资产领用成功！", 3000);
+            await wait(2000);
+            pc.style.opacity = '0'; // 动画一结束隐藏
+
+
+            // ================= 【第二集：需求广场】 =================
+            narrator.innerText = "🎬 【第二集】镜头来到需求广场...";
+            await wait(1500);
+
+            // 1. 需求方发布需求
+            narrator.innerText = "🆘 需求方急需资产，发布需求";
+            showBubble('c2-bubble-dem', "办案急需一台无人机！经费还没批，谁家有闲置的借用一下！", 4000);
+            let doc = document.getElementById('c2-doc');
+            doc.style.opacity = '1';
+            doc.style.left = '80px';
+            await wait(2500);
+
+            // 2. 需求展示在广场
+            narrator.innerText = "📌 需求信息挂到了需求广场";
+            doc.style.left = 'calc(50% - 20px)';
+            await wait(2000);
+
+            // 3. 供给方响应
+            narrator.innerText = "💡 供给方浏览广场，发现自己正好有！";
+            showBubble('c2-bubble-sup', "恰好库房闲置了一台大疆！我来发起提供意向，马上审批给你飞过去！", 4000);
+            let drone = document.getElementById('c2-drone');
+            drone.style.opacity = '1';
+            drone.style.left = 'calc(100% - 80px)'; // 供给方手里的无人机
+            await wait(2500);
+
+            // 4. 审批1：同意提供
+            narrator.innerText = "📝 进行 [审批1：供给方同意提供审批]";
+            document.getElementById('c2-stamp1').classList.add('show');
+            await wait(2000);
+
+            // 5. 【动作修正】直接交接
+            narrator.innerText = "🚁 审批通过！完成资产交接提供！";
+            document.getElementById('c2-stamp1').classList.remove('show');
+            doc.style.opacity = '0'; // 需求解决，文件消失
+            
+            // 无人机带着箭头往左飞
+            let c2ProvArrow = document.getElementById('c2-arrow-prov');
+            c2ProvArrow.style.opacity = '1';
+            c2ProvArrow.style.left = 'calc(100% - 150px)';
+            c2ProvArrow.offsetHeight;
+            c2ProvArrow.style.left = '100px';
+            drone.style.left = '80px';
+            await wait(1500);
+            
+            c2ProvArrow.style.opacity = '0';
+            showBubble('c2-bubble-dem', "燃眉之急解了！感谢老铁！", 3000);
+            await wait(3000);
+            drone.style.opacity = '0';
+
+            narrator.innerText = "🎉 剧情演示完毕！(您可以再次点击播放录屏)";
+            document.getElementById('playBtn').disabled = false;
+        }
+    </script>
+</body>
+</html>
